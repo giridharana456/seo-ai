@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SEO AI</string>
+    <string name="accessibility_label">SEO AI Accessibility</string>
+    <string name="accessibility_desc">Lets SEO AI read the screen and tap, type, swipe and navigate on your behalf while you talk to it.</string>
+</resources>

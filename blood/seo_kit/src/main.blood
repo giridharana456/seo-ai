@@ -1,0 +1,122 @@
+namespace seo_kit
+
+/// First [maxSentences] sentences of a reply, for a short spoken answer.
+pub fn brief(text: str, maxSentences: i64) -> str {
+    let trimmed = text.trim().clone()
+    if maxSentences <= 0 { return "" }
+    let out = std.bytes.Bytes.new()
+    let sentences = 0i64
+    let i = 0u64
+    while i < trimmed.len() {
+        let b = trimmed.byte(i)
+        out.push_byte(b)
+        if b == 46 || b == 33 || b == 63 {
+            sentences = sentences + 1
+            if sentences >= maxSentences { break }
+        }
+        i = i + 1
+    }
+    out.to_str() ?? trimmed
+}
+
+/// Rough English word count.
+pub fn words(text: str) -> i64 {
+    let n = 0i64
+    let inWord = false
+    let i = 0u64
+    while i < text.len() {
+        let b = text.byte(i)
+        let space = b == 32 || b == 10 || b == 9 || b == 13
+        if !space && !inWord { n = n + 1 }
+        inWord = !space
+        i = i + 1
+    }
+    n
+}
+
+/// Strips Markdown markers (`**`, `__`, `#`, backticks) so text sounds right when read aloud.
+pub fn plain(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let i = 0u64
+    while i < text.len() {
+        let b = text.byte(i)
+        let next = if i + 1 < text.len() { text.byte(i + 1) } else { 0u8 }
+        if (b == 42 || b == 95) && next == b {
+            i = i + 2
+            continue
+        }
+        if b == 96 || b == 35 { i = i + 1; continue }
+        out.push_byte(b)
+        i = i + 1
+    }
+    out.to_str() ?? text.trim().clone()
+}
+
+/// True when the command mentions one of the given words (space-separated list).
+pub fn mentions(text: str, wordsCsv: str) -> bool {
+    let i = 0u64
+    while i < wordsCsv.len() {
+        while i < wordsCsv.len() && wordsCsv.byte(i) == 32 { i = i + 1 }
+        let start = i
+        while i < wordsCsv.len() && wordsCsv.byte(i) != 32 { i = i + 1 }
+        if i > start && containsFolded(text, wordsCsv, start, i) { return true }
+        i = i + 1
+    }
+    false
+}
+
+fn lowerByte(b: u8) -> u8 {
+    if b >= 65 && b <= 90 { b + 32 } else { b }
+}
+
+fn containsFolded(hay: str, csv: str, needleStart: u64, needleEnd: u64) -> bool {
+    let n = needleEnd - needleStart
+    if n == 0 { return true }
+    if n > hay.len() { return false }
+    let i = 0u64
+    while i + n <= hay.len() {
+        let same = true
+        let j = 0u64
+        while j < n {
+            if lowerByte(hay.byte(i + j)) != lowerByte(csv.byte(needleStart + j)) { same = false; break }
+            j = j + 1
+        }
+        if same { return true }
+        i = i + 1
+    }
+    false
+}
+
+test "brief keeps short replies" {
+    assert brief("Hello there.", 2) == "Hello there."
+}
+
+test "brief cuts after N sentences" {
+    assert brief("One. Two! Three?", 2) == "One. Two!"
+}
+
+test "words counts runs" {
+    assert words("open the clock app") == 4
+}
+
+test "plain strips markers" {
+    assert plain("**Done** `now` #ok") == "Done now ok"
+}
+
+test "mentions finds a command word" {
+    assert mentions("Please OPEN the Clock app", "open launch start")
+    assert !mentions("what is the weather", "torch alarm")
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        let cmd = if a.len() > 0 { a[0].clone() } else { "brief".clone() }
+        let input = if a.len() > 1 { a[1].clone() } else { std.sys.Stdio.read_all_bytes(std.u64.MAX)?.to_str()? }
+        let result = if cmd == "words" { "${words(input)}" }
+            else if cmd == "plain" { plain(input) }
+            else if cmd == "mentions" { if mentions(input, if a.len() > 2 { a[2].clone() } else { "open search" }) { "yes" } else { "no" } }
+            else { brief(input, 2) }
+        std.sys.Stdio.write_out(result)?
+    }
+}

@@ -1,0 +1,1 @@
+Package { name: "seo_kit", entry: "seo_kit.main" }
